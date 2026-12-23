@@ -1,0 +1,13 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>U6 업무 보드</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0c10;color:#eee;font:18px/1.6 "Malgun Gothic",sans-serif;text-align:center;word-break:keep-all}#m{padding:24px;max-width:26em}</style></head>
+<body><div id="m" role="status">U6 업무 보드를 여는 중입니다…</div>
+<script>
+// 지금 바깥 주소(u6.json)로 넘겨 준다. 링크 열쇠(#k=)는 이 브라우저에만 두고 서버로 보내지 않는다
+var m=document.getElementById('m'),k=new URLSearchParams(location.hash.slice(1)).get('k'),n=0;
+try{if(k){localStorage.setItem('u6.k',k);history.replaceState(null,'',location.pathname)}else k=localStorage.getItem('u6.k')}catch(e){}
+function go(){fetch('u6.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+ if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(j.url))throw 0;
+ return fetch(j.url+'/health',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;location.replace(j.url+'/#k='+encodeURIComponent(k))})
+}).catch(function(){n++;m.textContent=n<3?'연결하는 중입니다…':'지금 보드가 잠시 쉬고 있습니다. 이 화면을 두시면 다시 연결되는 대로 열립니다(보통 5~10분).';setTimeout(go,n<3?3000:15000)})}
+if(k)go();else m.textContent='팀 링크로 열어 주세요. 링크가 없으면 준보 님께 받으세요.';
+</script></body></html>
