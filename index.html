@@ -162,7 +162,7 @@ dialog select[multiple]{height:120px}
 dialog[open]{animation:popIn .3s ease}
 button{transition:transform .15s,background .2s,color .2s,border-color .2s}
 button:active{transform:scale(.95)}
-body.intro section,body.intro .stats{animation:fadeUp .7s cubic-bezier(.2,.8,.2,1) both}
+body.intro .stats{animation:fadeUp .7s cubic-bezier(.2,.8,.2,1) both}
 body.intro #s-people{animation-delay:.12s}body.intro #s-gantt{animation-delay:.22s}body.intro #s-weeks{animation-delay:.32s}body.intro #s-dec{animation-delay:.42s}body.intro #s-risk{animation-delay:.5s}body.intro #s-rhythm,body.intro #s-log,body.intro #s-check{animation-delay:.58s}
 body.intro .stat,body.intro .card{animation:popIn .6s cubic-bezier(.2,.8,.2,1) both}
 body.intro .stat:nth-child(2),body.intro .card:nth-child(2){animation-delay:.08s}body.intro .stat:nth-child(3),body.intro .card:nth-child(3){animation-delay:.16s}body.intro .stat:nth-child(4),body.intro .card:nth-child(4){animation-delay:.24s}
@@ -172,6 +172,21 @@ body.intro .task{animation:fadeUp .5s ease both;animation-delay:calc(.35s + var(
 .celebrate{animation:popIn .5s ease}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{*,*::before,*::after{animation:none!important}#title{color:var(--ink)!important;background:none!important}}
+
+.hero{position:relative;overflow:hidden;background:#0d1117;color:#e6edf3;border-radius:16px;padding:26px 28px;margin:18px 0;display:grid;grid-template-columns:1.15fr 1fr;gap:24px;align-items:center}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero>div{position:relative}.hero h2{border:0;margin:0 0 12px;padding:0;color:#fff;font-size:26px;line-height:1.35}
+.hero ul{list-style:none;margin:0;padding:0}.hero li{padding:5px 0;opacity:0;animation:slideR .6s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(.35s + var(--i)*.12s)}
+.hero li b{display:inline-block;min-width:58px;color:#ffb199}
+.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
+.ring{background:none;border:0;color:inherit;padding:6px 0;cursor:pointer;min-height:0}.ring svg{width:100%;max-width:92px;display:block;margin:0 auto 6px;transition:transform .3s}.ring:hover svg{transform:scale(1.08)}
+.ring circle{fill:none;stroke-width:7;stroke:#263040}.ring .v{stroke:#ff7a59;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 1.3s cubic-bezier(.2,.8,.2,1)}
+.ring text{fill:#fff;font-size:19px;font-weight:700;text-anchor:middle}.ring span{display:block;font-size:13px;color:#9fb0c3}
+@keyframes slideR{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.rv{opacity:0;transform:translateY(34px)}.rv.in{opacity:1;transform:none;transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1)}
+@media (max-width:900px){.hero{grid-template-columns:1fr;padding:20px 16px}.hero h2{font-size:21px}}
+@media print{.hero{display:none}.rv{opacity:1!important;transform:none!important}}
+@media (prefers-reduced-motion:reduce){.hero li,.rv{opacity:1!important;transform:none!important}}
 </style>
 </head>
 <body>
@@ -200,6 +215,7 @@ body.intro .task{animation:fadeUp .5s ease both;animation-delay:calc(.35s + var(
  </div>
  <div id="savebar" role="status"><span class="grow" id="savemsg"></span><button type="button" data-act="discard">되돌리기</button><button class="main" type="button" data-act="save" id="savebtn">저장</button></div>
  <div id="notice" role="status"></div>
+ <div class="hero" id="hero"><canvas id="sky" aria-hidden="true"></canvas><div><h2 id="heroT"></h2><ul id="heroL"></ul></div><div class="rings" id="rings"></div></div>
  <div class="stats" id="stats"></div>
 
  <section id="s-people"><h2>4명이 맡은 일</h2><div class="cards" id="cards"></div></section>
@@ -329,6 +345,7 @@ var LS={repo:'tb.repo',key:'tb.key',who:'tb.who'};
 var QAPI=new URLSearchParams(location.search).get('api');
 var API=(QAPI&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(QAPI))?QAPI:'https://api.github.com';
 var IS_LOCAL=/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(API);
+var TEAM=!IS_LOCAL&&!/\.github\.io$/.test(location.hostname)&&location.protocol!=='file:';
 var S={base:null,cur:null,sha:null,me:localStorage.getItem(LS.who)||'',filter:'all',remoteNewer:false,saving:false};
 var WD=['일','월','화','수','목','금','토'];
 
@@ -342,8 +359,8 @@ function isLate(t){return t.status!=='완료'&&t.end<today()}
 
 /* ---------- GitHub ---------- */
 function headers(){var h={'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};var k=localStorage.getItem(LS.key);if(k)h.Authorization='Bearer '+k;return h}
-function url(){return API+'/repos/'+localStorage.getItem(LS.repo)+'/contents/data.json'}
-function why(st){if(st===401)return '열쇠가 맞지 않거나 만료됐습니다. 열쇠를 지우고 새 열쇠를 넣어 주세요.';if(st===403)return '이 열쇠로는 이 자료를 바꿀 권한이 없습니다. 준보 님께 열쇠 권한(Contents 읽기 · 쓰기)을 확인해 달라고 해 주세요.';if(st===404)return '자료 저장소나 data.json을 찾지 못했습니다. 저장소 이름과 열쇠를 확인해 주세요.';if(st===409||st===422)return '다른 사람이 방금 저장했습니다. 다시 합쳐서 저장합니다.';if(st===0)return '인터넷 연결이 끊겼거나 GitHub에 닿지 않습니다.';return 'GitHub가 저장을 받지 않았습니다(코드 '+st+'). 잠시 뒤 다시 저장해 주세요.'}
+function url(){return TEAM?location.origin+'/board':API+'/repos/'+localStorage.getItem(LS.repo)+'/contents/data.json'}
+function why(st){if(TEAM){if(st===401)return '팀 링크가 맞지 않습니다. 이 방에 올라온 링크를 다시 눌러 주세요.';if(st===429)return '잘못된 링크로 여러 번 열었습니다. 10분 뒤 다시 열어 주세요.';if(st===0)return '보드 서버에 닿지 않습니다. 회사 네트워크인지 확인해 주세요.';if(st!==409&&st!==422)return '저장소가 잠시 응답하지 않습니다. 잠시 뒤 다시 해 주세요.'}if(st===401)return '열쇠가 맞지 않거나 만료됐습니다. 열쇠를 지우고 새 열쇠를 넣어 주세요.';if(st===403)return '이 열쇠로는 이 자료를 바꿀 권한이 없습니다. 준보 님께 열쇠 권한(Contents 읽기 · 쓰기)을 확인해 달라고 해 주세요.';if(st===404)return '자료 저장소나 data.json을 찾지 못했습니다. 저장소 이름과 열쇠를 확인해 주세요.';if(st===409||st===422)return '다른 사람이 방금 저장했습니다. 다시 합쳐서 저장합니다.';if(st===0)return '인터넷 연결이 끊겼거나 GitHub에 닿지 않습니다.';return 'GitHub가 저장을 받지 않았습니다(코드 '+st+'). 잠시 뒤 다시 저장해 주세요.'}
 function load(){
  return fetch(url()+'?t='+Date.now(),{headers:headers(),cache:'no-store'}).then(function(r){
   if(!r.ok)throw {status:r.status};return r.json()
@@ -355,10 +372,11 @@ function put(data,sha,msg){
 }
 
 /* ---------- 열기 ---------- */
-function showLock(msg){$('#app').hidden=true;$('#lock').hidden=false;$('#lockmsg').textContent=msg||'팀 링크로 열어 주세요. 링크가 없으면 준보 님께 받으세요.';$('#lockform').hidden=false;$('#whoform').hidden=true;$('#f-repo').value=localStorage.getItem(LS.repo)||new URLSearchParams(location.search).get('repo')||''}
+function showLock(msg){$('#app').hidden=true;$('#lock').hidden=false;$('#lockmsg').textContent=msg||'팀 링크로 열어 주세요. 링크가 없으면 준보 님께 받으세요.';$('#lockform').hidden=TEAM;$('#whoform').hidden=true;$('#f-repo').value=localStorage.getItem(LS.repo)||new URLSearchParams(location.search).get('repo')||''}
 function start(){
  (function(){var h=new URLSearchParams(location.hash.slice(1));if(h.get('k')){localStorage.setItem(LS.key,h.get('k'));if(h.get('r'))localStorage.setItem(LS.repo,h.get('r'));history.replaceState(null,'',location.pathname+location.search)}
   if(!localStorage.getItem(LS.repo)&&/\.github\.io$/.test(location.hostname))localStorage.setItem(LS.repo,location.hostname.split('.')[0]+'/u6-board-data')})();
+ if(TEAM)localStorage.setItem(LS.repo,'team');
  if(IS_LOCAL&&new URLSearchParams(location.search).get('repo'))localStorage.setItem(LS.repo,new URLSearchParams(location.search).get('repo'));
  if(!localStorage.getItem(LS.repo)||(!localStorage.getItem(LS.key)&&!IS_LOCAL))return showLock();
  load().then(function(r){S.base=r.data;S.cur=C.clone(r.data);S.sha=r.sha;
@@ -399,14 +417,14 @@ function save(){
 function fmt(v){if(v==null||v==='')return '(비어 있음)';if(typeof v==='object')return JSON.stringify(v);return String(v)}
 function note(msg,auto){var n=$('#notice');n.textContent=msg;n.classList.add('on');if(auto)setTimeout(function(){n.classList.remove('on')},4000)}
 addEventListener('beforeunload',function(ev){if(pending().length){ev.preventDefault();ev.returnValue=''}});
-// 1분마다 최신 자료 확인(쓰는 중인 내용은 덮지 않음)
+// 15초마다 최신 자료 확인(쓰는 중인 내용은 덮지 않음)
 setInterval(function(){
  if(!S.base||S.saving||document.hidden)return;
  load().then(function(r){if(r.sha===S.sha)return;
   if(!pending().length&&!$('#dlg').open&&!(document.activeElement&&/TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName))){S.base=r.data;S.cur=C.clone(r.data);S.sha=r.sha;render();note('다른 사람이 바꾼 내용을 불러왔습니다.',true)}
   else if(!S.remoteNewer){S.remoteNewer=true;note('다른 사람이 새로 저장했습니다. 저장할 때 내 변경과 합칩니다.')}
  },function(){});
-},60000);
+},15000);
 
 /* ---------- 그리기 ---------- */
 function render(){
@@ -424,6 +442,7 @@ function render(){
  st.appendChild(el('div',{class:'stat'},[el('span',{class:'muted',text:'다음 점검일'}),el('b',{text:ng?(left===0?'오늘':left+'일 남음'):'끝'}),el('span',{class:'small',text:ng?md(ng.date)+' '+ng.name:''})]));
  st.appendChild(el('div',{class:'stat'},[el('span',{class:'muted',text:'전체 진행률'}),el('b',{text:pct+'%'}),el('span',{class:'small muted',text:done+' / '+tasks.length+'개 완료'}),el('div',{class:'bar'},[el('i',{style:'width:'+pct+'%'})])]));
  st.appendChild(el('div',{class:'stat'+(late?' alert':'')},[el('span',{class:'muted',text:'늦은 일'}),el('b',{text:late+'개'})]));
+ renderHero(D,t0);
  // 2. 카드
  var wk=weekOf(t0),cards=clear($('#cards'));
  D.people.forEach(function(p){
@@ -440,6 +459,25 @@ function render(){
  var lg=clear($('#log'));(D.log||[]).slice(0,20).forEach(function(l){var d=new Date(l.at);lg.appendChild(el('li',null,[el('b',{text:l.who}),' · '+(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · ',l.what]))});
  if(!(D.log||[]).length)lg.appendChild(el('li',{class:'muted',text:'아직 바뀐 것이 없습니다.'}));
 }
+var heroSig='';
+function renderHero(D,t0){
+ var due=D.tasks.filter(function(t){return t.status!=='완료'&&t.start<=t0&&t.end>=t0}),end=due.filter(function(t){return t.end===t0}),late=D.tasks.filter(isLate).length;
+ $('#heroT').textContent=late?'늦은 일 '+late+'개부터 풀어야 합니다':end.length?'오늘 끝낼 일이 '+end.length+'개 있습니다':due.length?'오늘 진행할 일이 '+due.length+'개 있습니다':'오늘 잡힌 일이 없습니다';
+ var list=(late?D.tasks.filter(isLate):end.length?end:due).slice(0,5),sig=JSON.stringify(list.map(function(t){return [t.id,t.title,t.who]}));
+ if(sig!==heroSig){heroSig=sig;var u=clear($('#heroL'));list.forEach(function(t,i){u.appendChild(el('li',{style:'--i:'+i},[el('b',{text:person(t.who).name}),t.title]))})}
+ var R=$('#rings'),L=2*Math.PI*38;
+ if(R.childNodes.length!==D.people.length){clear(R);D.people.forEach(function(p){var b=el('button',{type:'button',class:'ring',title:p.name+' 할 일만 보기',onclick:function(){S.filter=p.id;render();$('#s-weeks').scrollIntoView({behavior:'smooth'})}});
+  b.innerHTML='<svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="38"/><circle class="v" cx="45" cy="45" r="38" stroke-dasharray="'+L+'" stroke-dashoffset="'+L+'"/><text x="45" y="52"></text></svg>';b.appendChild(el('strong',{}));b.appendChild(el('span',{}));R.appendChild(b)});void R.offsetWidth}
+ D.people.forEach(function(p,i){var m=D.tasks.filter(function(t){return t.who===p.id}),d=m.filter(function(t){return t.status==='완료'}).length,k=m.length?d/m.length:0,b=R.childNodes[i];
+  b.querySelector('text').textContent=Math.round(k*100)+'%';b.querySelector('strong').textContent=p.name;b.querySelector('span').textContent=d+' / '+m.length;var v=b.querySelector('.v');v.style.opacity=k?1:0;v.style.strokeDashoffset=L*(1-k)});
+}
+(function(){ // 머리판 뒤: 4명이 1/22 한 점으로 모이는 선
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;var c=$('#sky'),g=c.getContext('2d');
+ (function f(t){requestAnimationFrame(f);if(document.hidden||!c.clientWidth)return;var w=c.clientWidth,h=c.clientHeight;if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;g.clearRect(0,0,w,h);
+  for(var i=0;i<4;i++){var y0=h*(.12+i*.25),P=function(u){return [w*u,y0+(h*.5-y0)*u*u+Math.sin(u*7+t/1600+i*1.7)*14*(1-u)]};g.beginPath();for(var u=0;u<=1.001;u+=.03){var q=P(u);u?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}g.strokeStyle='rgba(255,122,89,.13)';g.lineWidth=1.5;g.stroke();
+   for(var k=0;k<3;k++){var z=P((t/9000+k/3+i*.09)%1);g.beginPath();g.arc(z[0],z[1],2.2,0,7);g.fillStyle='rgba(255,177,153,.5)';g.fill()}}})(0)})();
+var IO=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');IO.unobserve(e.target)}})},{rootMargin:'0px 0px -40px'}):null;
+if(IO)[].forEach.call(document.querySelectorAll('#app section'),function(s){s.classList.add('rv');IO.observe(s)});
 function fillList(sel,a){var u=clear($(sel));(a||[]).forEach(function(x){u.appendChild(el('li',{text:x}))})}
 function addDays(s,n){var d=C.s2d(s);d.setDate(d.getDate()+n);return C.d2s(d)}
 function weekOf(s){var d=C.s2d(s),w=d.getDay(),mon=addDays(s,w===0?-6:1-w);return [mon,addDays(mon,6)]}
